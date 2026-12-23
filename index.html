@@ -89,10 +89,18 @@ const ACH=[
 ];
 
 /* ===================== persistence ===================== */
-const KEY='charlotteCelloFingerboard.v2';
-const DEFAULT={v:2,sound:true,haptics:true,unlocked:1,stars:{},best:{},bestStreak:0,ach:{},stats:{correct:0,opens:0,sharps:0,flats:0,stretch:0,spellings:{}},levelsCleared:{},plays:0};
+const KEY='charlotteCelloFingerboard.v3';            // v3: one-time reset of scores/progress
+const OLD_KEYS=['charlotteCelloFingerboard.v2'];
+const DEFAULT={v:3,sound:true,haptics:true,unlocked:1,stars:{},best:{},bestStreak:0,ach:{},stats:{correct:0,opens:0,sharps:0,flats:0,stretch:0,spellings:{}},levelsCleared:{},plays:0};
 let store=load();
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.v===2){return Object.assign(JSON.parse(JSON.stringify(DEFAULT)),s,{stats:Object.assign(JSON.parse(JSON.stringify(DEFAULT.stats)),s.stats||{})});}}catch(e){}return JSON.parse(JSON.stringify(DEFAULT));}
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.v===3){return Object.assign(JSON.parse(JSON.stringify(DEFAULT)),s,{stats:Object.assign(JSON.parse(JSON.stringify(DEFAULT.stats)),s.stats||{})});}}catch(e){}
+  // First load of v3: start fresh (scores, stars, achievements, progress cleared once), keeping the sound/haptics settings.
+  const fresh=JSON.parse(JSON.stringify(DEFAULT));
+  try{ for(const k of OLD_KEYS){ const o=JSON.parse(localStorage.getItem(k)||'null'); if(o){ if(typeof o.sound==='boolean') fresh.sound=o.sound; if(typeof o.haptics==='boolean') fresh.haptics=o.haptics; } } }catch(e){}
+  try{ localStorage.setItem(KEY,JSON.stringify(fresh)); for(const k of OLD_KEYS) localStorage.removeItem(k); }catch(e){}
+  return fresh;
+}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
 
 /* ===================== audio ===================== */
