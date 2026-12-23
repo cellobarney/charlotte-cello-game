@@ -138,7 +138,7 @@ function haptic(kind){
 const NUT_Y=738, SCALE_LEN=1180;
 function semiUp(n){return SCALE_LEN*(1-Math.pow(2,-n/12));}
 function fingerY(f){ if(f===0) return NUT_Y+27; return NUT_Y-semiUp(f); }
-const STRING_X=[104,166,228,290]; // C G D A
+const STRING_X=[290,228,166,104]; // player view left to right: A D G C (STRINGS index 0=C ... 3=A)
 function xOf(s){return STRING_X[s];}
 const STRING_W={A:2.2,D:3.0,G:4.0,C:5.0};
 const FB_TOP=262, FB_BOT=NUT_Y;
@@ -152,6 +152,25 @@ let toast=null, toastTimer=null;
 let timers=[];
 function clearTimers(){timers.forEach(clearTimeout);timers=[];}
 function later(fn,ms){const t=setTimeout(fn,ms);timers.push(t);return t;}
+// Order a deck so no two open-string notes are next to each other: place the fingered notes,
+// then drop each open string into a different gap (before, between, or after the fingered notes).
+function spreadOpens(deck){
+  const opens=deck.filter(id=>PROMPT_BY_ID[id].open), rest=deck.filter(id=>!PROMPT_BY_ID[id].open);
+  if(opens.length<2 && !(opens.length===1)) return deck.slice();
+  const gaps=rest.length+1;
+  if(opens.length>gaps){ // not enough fingered notes: fall back to alternation
+    const out=[]; let oi=0, ri=0;
+    while(oi<opens.length||ri<rest.length){ if(ri<rest.length) out.push(rest[ri++]); if(oi<opens.length) out.push(opens[oi++]); }
+    return out;
+  }
+  const pick=shuffle(Array.from({length:gaps},(_,i)=>i)).slice(0,opens.length).sort((a,b)=>a-b);
+  const out=[]; let oi=0;
+  for(let gpos=0; gpos<gaps; gpos++){
+    if(oi<pick.length && pick[oi]===gpos) out.push(opens[oi++]);
+    if(gpos<rest.length) out.push(rest[gpos]);
+  }
+  return out;
+}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
 
 function unlockAch(id,list){ if(!store.ach[id]){ store.ach[id]=Date.now(); if(list) list.push(id); save(); } }
@@ -163,6 +182,7 @@ function startLevel(n){
   if(L.count){ deck=[]; while(deck.length<L.count){ const chunk=shuffle(L.ids.slice()); for(const c of chunk){ if(deck.length<L.count) deck.push(c);} } 
     // make sure challenge includes some opens and both spellings
   } else deck=shuffle(L.ids.slice());
+  deck=spreadOpens(deck);
   game={level:n,L,deck,total:deck.length,idx:0,score:0,streak:0,bestStreak:0,misses:0,wrongTaps:0,hintOn:false,current:null,answered:false,feedback:null,asked:0,newAch:[],firstTry:0,opens:0,timeLeft:L.time||0,timedOut:false,finished:false};
   store.plays++; save();
   screen='play';
@@ -575,7 +595,7 @@ function drawHelp(v){
   panel(v,120,770);
   const lines=[
    ['Hold it like a cello','Turn the phone around and hold the earpiece end in your left hand, like the top of a cello neck. The staff is at the far end.'],
-   ['Strings','From your left: C, G, D, A.'],
+   ['Strings','From your left: A, D, G, C.'],
    ['Fingers','Away from the nut: 1/2 (stretch 1), 1, 2, 3, 4, 4x (stretch 4).'],
    ['Open strings','An open-string note is a freebie: it turns gold by itself and plays, then the next note comes.'],
    ['Sharps and flats','A\u266D and G\u266F are the same spot. Learn the fingering for every spelling you see.'],
